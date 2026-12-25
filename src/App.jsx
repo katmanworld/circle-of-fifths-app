@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CIRCLE_KEYS, capoOptions, diatonicChords, keyForPitch, noteIndex, primaryChords, relativeMinor, shapeKeyFor, transposeKey } from './musicTheory'
 import './styles.css'
+import { positions } from './chordDiagrams'
+import ChordDiagram, { Fretboard } from './ChordDiagram'
 
 const signed = n => n > 0 ? `+${n}` : `${n}`
 
@@ -25,10 +27,14 @@ function Circle({ selected, onSelect }) {
   </section>
 }
 
-function KeyDetails({ keyName }) {
+function KeyDetails({ keyName, capo }) {
+  const [degree, setDegree] = useState(null)
+  const shapes = diatonicChords(shapeKeyFor(keyName, capo))
   const chords = diatonicChords(keyName)
   return <section className="card details-card"><span className="eyebrow">Selected key</span><div className="key-title"><div><h2>{keyName} Major</h2><p>Relative minor: <strong>{relativeMinor(keyName)}</strong></p></div><div className="pill">Sounding key</div></div>
-    <div className="chord-grid">{chords.map((chord, i) => <div className={`chord ${[0,3,4].includes(i) ? `primary p${i}` : ''}`} key={chord.roman}><span>{chord.roman}</span><strong>{chord.name}</strong>{[0,3,4].includes(i) && <small>{i === 0 ? 'TONIC' : i === 3 ? 'FOURTH' : 'FIFTH'}</small>}</div>)}</div>
+    <div className="chord-grid">{chords.map((chord, i) => <button aria-pressed={degree===i} onClick={()=>setDegree(i)} className={`chord ${[0,3,4].includes(i) ? `primary p${i}` : ''}`} key={chord.roman}><span>{chord.roman}</span><strong>{chord.name}</strong>{[0,3,4].includes(i) && <small>{i === 0 ? 'TONIC' : i === 3 ? 'FOURTH' : 'FIFTH'}</small>}</button>)}</div>
+    {degree === null ? <p className="hint">Choose a chord to see its notes and guitar fingering.</p> :
+      <ChordDiagram key={[keyName,degree,capo].join('-')} chord={chords[degree]} shape={shapes[degree]} capo={capo} clear={()=>setDegree(null)}/>}
   </section>
 }
 
@@ -57,7 +63,38 @@ export default function App() {
   const sounding = useMemo(() => keyForPitch(noteIndex(transposeKey(original, amount))), [original, amount])
   const chooseKey = key => { setOriginal(key); setAmount(0) }
   return <><header><div><span className="brand-mark">♮</span><div><h1>Circle of Fifths <em>– Guitar &amp; Songwriter Edition</em></h1><p>Harmony made practical for guitarists and songwriters</p></div></div><b>BETA</b></header>
-    <main><Circle selected={sounding} onSelect={chooseKey}/><div className="side"><KeyDetails keyName={sounding}/><Transpose original={original} amount={amount} setAmount={setAmount} sounding={sounding}/><Capo enabled={capoMode} setEnabled={setCapoMode} capo={capo} setCapo={setCapo} sounding={sounding}/></div>
+    <main><Circle selected={sounding} onSelect={chooseKey}/><div className="side"><KeyDetails keyName={sounding} capo={capoMode ? capo : 0}/><Transpose original={original} amount={amount} setAmount={setAmount} sounding={sounding}/><Capo enabled={capoMode} setEnabled={setCapoMode} capo={capo} setCapo={setCapo} sounding={sounding}/></div>
+      <Chart sounding={sounding} capo={capoMode ? capo : 0}/>
       <section className="feedback"><span>β</span><div><h2>Beta Feedback</h2><p>Try different keys, capo positions, and transpositions. Tell me what is confusing, missing, or especially useful.</p></div></section>
     </main><footer>Built for musicians · Theory you can use</footer></>
+}
+
+function Chart({sounding, capo}) {
+  const shapes = diatonicChords(shapeKeyFor(sounding, capo))
+  return <details className="card chart">
+    <summary>Guitar chord chart · {sounding} major</summary>
+    <div className="chartTools">
+      <p>{capo ? 'Capo '+capo+' · Count frets from the capo' : 'No capo · Count frets from the nut'} · Standard tuning</p>
+      <button onClick={()=>window.print()}>Print chord chart</button>
+    </div>
+    <div className="boards">
+      {diatonicChords(sounding).map((chord,i) =>
+        <ChartCard key={chord.name+':'+capo} chord={chord} shape={shapes[i]} capo={capo}/>)}
+    </div>
+    <p className="legend">X muted · O open · 1 index · 2 middle · 3 ring · 4 pinky · Solid bar = barre<br/>
+      Notes show the sounding chord. “Play” gives the guitar shape. Strings run from low E to high e.</p>
+  </details>
+}
+
+function ChartCard({chord,shape,capo}) {
+  const options = positions(shape,capo)
+  const [index,select] = useState(0)
+  return <article>
+    <h3><small>{chord.roman}</small> {chord.name}</h3>
+    <p>{chord.tones.join(' · ')}</p>
+    <strong>Play {shape.name}</strong>
+    <Fretboard shape={shape} {...options[index]}/>
+    {options.length>1 && <button aria-label={'Next position for '+chord.name}
+      onClick={()=>select((index+1)%options.length)}>Position {index+1}/{options.length} →</button>}
+  </article>
 }

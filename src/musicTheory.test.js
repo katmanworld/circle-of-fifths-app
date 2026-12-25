@@ -24,3 +24,28 @@ describe('music theory', () => {
     expect(shapeKeyFor(transposeKey('G',2),2)).toBe('G')
   })
 })
+
+import { positions } from './chordDiagrams'
+it('plays the complete sounding triad for every degree and capo', () => {
+  for (const key of CIRCLE_KEYS) for(let capo=0; capo<=12; capo++) {
+    const shapes = diatonicChords(shapeKeyFor(key,capo))
+    diatonicChords(key).forEach(({note,quality},i) => {
+      const variants = positions(shapes[i],capo)
+      expect(variants.length).toBeGreaterThan(0)
+      const expected = new Set([0,quality ? 3:4,quality==='dim'?6:7].map(n=>(noteIndex(note)+n)%12))
+      for(const {frets} of variants) {
+        const pitches = frets.flatMap((f,j)=>f<0?[]:[([4,9,2,7,11,4][j]+f+capo)%12])
+        expect(new Set(pitches)).toEqual(expected)
+      }
+    })
+  }
+})
+
+it('spells sounding triads in key order with the correct intervals', () => {
+  expect(diatonicChords('D')[0].tones).toEqual(['D','F♯','A'])
+  expect(diatonicChords('F♯')[6].tones).toEqual(['E♯','G♯','B'])
+  for (const key of CIRCLE_KEYS) for (const {tones,note,quality} of diatonicChords(key)) {
+    expect(tones.map(t => (noteIndex(t)-noteIndex(note)+12)%12))
+      .toEqual([0,quality ? 3:4,quality==='dim'?6:7])
+  }
+})

@@ -26,7 +26,7 @@ export const ROMANS = ['I','ii','iii','IV','V','vi','vii°']
 export const noteIndex = note => PITCH[note.replace(' Major','')]
 export const moveNote = (note, semitones) => GUITAR_NAMES[(noteIndex(note) + semitones + 120) % 12]
 export const transposeKey = (key, semitones) => moveNote(key, semitones)
-export const diatonicChords = key => KEY_DATA[key].map((note, i) => ({ roman: ROMANS[i], note, quality: QUALITIES[i], name: note + QUALITIES[i] }))
+export const diatonicChords = key => KEY_DATA[key].map((note, i) => ({ roman: ROMANS[i], tones: [0,2,4].map(step => KEY_DATA[key][(i+step)%7]), note, quality: QUALITIES[i], name: note + QUALITIES[i] }))
 export const relativeMinor = key => `${KEY_DATA[key][5]} minor`
 export const primaryChords = key => ({ I: KEY_DATA[key][0], IV: KEY_DATA[key][3], V: KEY_DATA[key][4] })
 export const shapeKeyFor = (soundingKey, capo) => moveNote(soundingKey, -capo)
